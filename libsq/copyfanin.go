@@ -222,7 +222,11 @@ func (b *copyBuffer) Open(_ context.Context, cancelFn context.CancelFunc, recMet
 	chan<- record.Record, <-chan error, error,
 ) {
 	b.recCh = make(chan record.Record, b.bufSize)
-	b.meta = recMeta
+	// QuerySQL goes on to convert rows into recMeta, which can set the kind of
+	// an untyped column from a row's value (record.SetKindIfUnknown). The
+	// writer creates the destination table from b.meta, so it must keep the
+	// kinds as they are now, not as the first converted row sets them (gh1629).
+	b.meta = recMeta.Clone()
 	b.cancelFn = cancelFn
 	close(b.metaReady)
 	return b.recCh, b.errCh, nil

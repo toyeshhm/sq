@@ -164,6 +164,22 @@ func (rm Meta) NewScanRow() []any {
 	return dests
 }
 
+// Clone returns a deep copy of rm, so that a later SetKindIfUnknown on rm
+// does not change the copy.
+func (rm Meta) Clone() Meta {
+	if rm == nil {
+		return nil
+	}
+
+	clone := make(Meta, len(rm))
+	for i, fm := range rm {
+		data := *fm.data
+		clone[i] = &FieldMeta{data: &data, mungedName: fm.mungedName}
+	}
+
+	return clone
+}
+
 // Kinds returns the data kinds for the record.
 func (rm Meta) Kinds() []kind.Kind {
 	kinds := make([]kind.Kind, len(rm))

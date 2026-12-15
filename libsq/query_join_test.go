@@ -2,6 +2,7 @@ package libsq_test
 
 import (
 	"fmt"
+	"path/filepath"
 	"testing"
 
 	_ "github.com/mattn/go-sqlite3"
@@ -11,6 +12,8 @@ import (
 	"github.com/neilotoole/sq/cli/output"
 	"github.com/neilotoole/sq/libsq"
 	"github.com/neilotoole/sq/libsq/core/jointype"
+	"github.com/neilotoole/sq/libsq/core/stringz"
+	"github.com/neilotoole/sq/libsq/source"
 	"github.com/neilotoole/sq/libsq/source/drivertype"
 	"github.com/neilotoole/sq/testh"
 	"github.com/neilotoole/sq/testh/sakila"
@@ -815,4 +818,33 @@ func TestQuery_join_unqualified_inherits_leftmost_schema(t *testing.T) {
 		require.Contains(t, res.SQL, `"chosen"."actor"`, q)
 		require.Contains(t, res.SQL, `"chosen"."film_actor"`, q)
 	}
+}
+
+// TestQuery_join_cross_source_untyped_column verifies that a cross-source join
+// keeps the values of a column with no declared type. The join copies each
+// table into a scratch DB, creating the copy from the column kinds as the query
+// result describes them. Converting a row sets the kind of an untyped column
+// from that row's value, so a copy made after the first row was converted got
+// an INTEGER column, and stored '001' as 1 (gh1629).
+func TestQuery_join_cross_source_untyped_column(t *testing.T) {
+	th := testh.New(t)
+
+	newSrc := func(name, ddl string) *source.Source {
+		src := &source.Source{
+			Handle:   "@" + name + "_" + stringz.Uniq8(),
+			Type:     drivertype.SQLite,
+			Location: "sqlite3://" + filepath.ToSlash(filepath.Join(tu.TempDir(t), name+".db")),
+		}
+		_, err := th.OpenDB(src).ExecContext(th.Context, ddl)
+		require.NoError(t, err)
+		return th.Add(src)
+	}
+
+	lhs := newSrc("lhs", `CREATE TABLE lhs (id INTEGER, x); INSERT INTO lhs VALUES (1, 1), (2, '001')`)
+	rhs := newSrc("rhs", `CREATE TABLE rhs (id INTEGER); INSERT INTO rhs VALUES (1), (2)`)
+
+	sink, err := th.QuerySLQ(lhs.Handle+".lhs | join("+rhs.Handle+".rhs, .id) | order_by(.lhs.id) | .x", nil)
+	require.NoError(t, err)
+	require.Len(t, sink.Recs, 2)
+	require.Equal(t, "001", stringz.Val(sink.Recs[1][0]))
 }

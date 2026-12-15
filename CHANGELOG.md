@@ -224,6 +224,11 @@ using a linked GitHub handle, in the form `(🫡: [@username](https://github.com
 
 ### Fixed
 
+- [#1629]: A cross-source join could change the values of a column with no declared type, such as
+  a SQLite column `x` in `CREATE TABLE t (id INTEGER, x)`: `'001'` came back as `1`. The join's
+  copy of the table now gets the column's kind as the query result describes it, before any row
+  sets it. Such a column is now copied as text, so a column that holds only integers comes back
+  from a join as text, where before it usually came back as integers.
 - [#1846]: When Cobra cannot parse flags for the command being completed, sq now reports
   the error on stderr and in `BASH_COMP_DEBUG_FILE` without echoing the arguments.
 - [#1777]: `--src.schema SCHEMA` failed when the source's config had a `catalog`, on a driver
@@ -2702,6 +2707,7 @@ change to the `sq` CLI in some time, and should make working with lots of source
 [#1599]: https://github.com/neilotoole/sq/issues/1599
 [#1601]: https://github.com/neilotoole/sq/issues/1601
 [#1602]: https://github.com/neilotoole/sq/issues/1602
+[#1629]: https://github.com/neilotoole/sq/issues/1629
 [#1636]: https://github.com/neilotoole/sq/issues/1636
 [#1637]: https://github.com/neilotoole/sq/issues/1637
 [#1643]: https://github.com/neilotoole/sq/issues/1643
